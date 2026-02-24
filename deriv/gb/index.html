@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head><title>GB: 3D ASCII Cinema</title>
+<style>body{background:#121212;color:#fff;font-family:sans-serif;text-align:center;padding:40px;}
+.box{max-width:800px;margin:auto;}
+input{background:#222;border:1px solid #444;color:#fff;padding:15px;width:70%;border-radius:30px;margin-bottom:20px;}
+button{background:#00d2ff;color:#000;border:none;padding:15px 40px;border-radius:30px;font-weight:bold;cursor:pointer;}
+pre{background:#000;font-size:8px;line-height:8px;padding:20px;border-radius:20px;min-height:400px;}
+</style></head>
+<body>
+<div class="box">
+<h1>🎬 3D ASCII CINEMA</h1>
+<input id="u" placeholder="Enter link..."><button id="go">PLAY</button>
+<div id="st">Idle</div>
+<pre id="v"></pre>
+</div>
+<audio id="a"></audio>
+<script>
+const go=document.getElementById('go');const st=document.getElementById('st');const v=document.getElementById('v');const a=document.getElementById('a');
+let frames=[];
+go.onclick=async()=>{
+const r=await fetch('/api/convert',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:document.getElementById('u').value})});
+const reader=r.body.getReader();const decoder=new TextDecoder();let buf='';
+while(true){const {done,value}=await reader.read();if(done)break;buf+=decoder.decode(value);const lines=buf.split('
+');buf=lines.pop();
+for(const l of lines){if(!l)continue;const d=JSON.parse(l);st.innerText=d.status;
+if(d.ascii){frames=d.ascii;a.src=d.audio;a.play();loop();}}}}
+function loop(){const i=Math.floor(a.currentTime*10);if(i<frames.length)v.innerText=frames[i];requestAnimationFrame(loop);}
+</script>
+</body></html>

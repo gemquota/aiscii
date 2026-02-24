@@ -1,0 +1,140 @@
+import os
+import subprocess
+import json
+import glob
+import math
+from flask import Flask, request, send_file, Response, stream_with_context
+import yt_dlp
+from PIL import Image
+import numpy as np
+
+app = Flask(__name__, static_folder='static')
+os.makedirs('static/audio', exist_ok=True)
+os.makedirs('static/frames', exist_ok=True)
+
+SOBEL_X = np.array([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]], dtype=np.float64)
+SOBEL_Y = np.array([[-1, -2, -1], [0, 0, 0], [1, 2, 1]], dtype=np.float64)
+DENSITY_CHARS = ' .:-=+*#%@'
+DIR_MED = {0: '-', 1: '/', 2: '|', 3: '\\'}
+DIR_HEAVY = {0: '#', 1: '%', 2: 'M', 3: 'W'}
+
+def _conv2d(image, kernel):
+    kh, kw = kernel.shape
+    ph, pw = kh // 2, kw // 2
+    padded = np.pad(image, ((ph, ph), (pw, pw)), mode='edge')
+    h, w = image.shape
+    result = np.zeros_like(image, dtype=np.float64)
+    for i in range(kh):
+        for j in range(kw):
+            result += padded[i:i+h, j:j+w] * kernel[i, j]
+    return result
+
+def _qangle(a):
+    deg = math.degrees(a) % 180
+    if deg < 22.5 or deg >= 157.5: return 0
+    elif deg < 67.5: return 1
+    elif deg < 112.5: return 2
+    else: return 3
+
+def convert_a(image_path, width=80):
+    img = Image.open(image_path).convert('L')
+    h = int(img.height / img.width * width * 0.5)
+    img = img.resize((width, h))
+    px = np.array(img, dtype=np.float64)
+    gx, gy = _conv2d(px, SOBEL_X), _conv2d(px, SOBEL_Y)
+    mag = np.sqrt(gx**2 + gy**2)
+    ang = np.arctan2(gy, gx)
+    mm = mag.max() if mag.max() > 0 else 1.0
+    lines = []
+    for y in range(h):
+        line = ""
+        for x in range(width):
+            m = mag[y,x]/mm; b = px[y,x]/255.0; d = _qangle(ang[y,x])
+            if m < 0.1: line += DENSITY_CHARS[int(b*(len(DENSITY_CHARS)-1))]
+            elif m < 0.35: line += DIR_MED[d]
+            else: line += DIR_HEAVY[d]
+        lines.append(line)
+    return "\n".join(lines)
+
+@app.route('/')
+def index():
+    return send_file('index.html')
+
+
+@app.route('/api/convert', methods=['POST'])
+def convert():
+    data = request.json
+    url = data.get('url')
+    start = data.get('start', '').strip()
+    end = data.get('end', '').strip()
+
+    def generate():
+        try:
+            yield json.dumps({"step": "init", "status": "Preparing download...", "total_progress": 5}) + "\n"
+
+            for f in glob.glob("temp_video.*"):
+                os.remove(f)
+            for f in os.listdir('static/frames'):
+                os.remove(os.path.join('static/frames', f))
+            if os.path.exists('static/audio/track.mp3'):
+                os.remove('static/audio/track.mp3')
+
+            opts = {
+                'format': 'best',
+                'outtmpl': 'temp_video.%(ext)s',
+                'quiet': True,
+                'force_keyframes_at_cuts': True
+            }
+
+            if start and end:
+                opts['download_ranges'] = yt_dlp.utils.download_range_func(None, [(start, end)])
+                yield json.dumps({"step": "download", "status": f"Downloading {start} to {end}...", "total_progress": 10}) + "\n"
+            else:
+                yield json.dumps({"step": "download", "status": "Downloading full video...", "total_progress": 10}) + "\n"
+
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                ydl.download([url])
+
+            downloaded_files = glob.glob("temp_video.*")
+            if not downloaded_files:
+                raise Exception("Failed to download video.")
+            video_file = downloaded_files[0]
+
+            yield json.dumps({"step": "audio", "status": "Extracting audio...", "total_progress": 30}) + "\n"
+            subprocess.run(['ffmpeg', '-y', '-i', video_file, '-q:a', '0', '-map', 'a', 'static/audio/track.mp3'],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+            yield json.dumps({"step": "frames", "status": "Extracting frames...", "total_progress": 40}) + "\n"
+            fps = 10
+            subprocess.run(['ffmpeg', '-y', '-i', video_file, '-vf', f'fps={fps}', 'static/frames/frame_%04d.jpg'],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+            frames = sorted([f for f in os.listdir('static/frames') if f.endswith('.jpg')])
+            if not frames:
+                raise Exception("Failed to extract frames.")
+
+            total_frames = len(frames)
+            ascii_sequence = []
+
+            for i, frame in enumerate(frames):
+                ascii_sequence.append(convert_a(f'static/frames/{frame}'))
+                progress = 40 + int((i + 1) / total_frames * 55)
+                yield json.dumps({"step": "converting", "status": f"Sobel edge mapping: Frame {i+1}/{total_frames}...", "total_progress": progress}) + "\n"
+
+            yield json.dumps({
+                "step": "done",
+                "status": "Ready to play!",
+                "total_progress": 100,
+                "audio_url": "/static/audio/track.mp3",
+                "ascii_frames": ascii_sequence,
+                "fps": fps
+            }) + "\n"
+
+        except Exception as e:
+            yield json.dumps({"step": "error", "status": f"ERROR: {str(e)}", "total_progress": 0}) + "\n"
+
+    return Response(stream_with_context(generate()), mimetype='application/x-ndjson')
+
+
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port=5000)

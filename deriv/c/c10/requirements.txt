@@ -1,0 +1,6 @@
+flask
+yt-dlp
+pillow
+numpy
+scipy
+opencv-python-headless

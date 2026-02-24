@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head><title>GJ: Micro-Service Pipeline</title>
+<style>body{background:#f8f9fa;color:#212529;font-family:monospace;padding:40px;}
+.cluster{display:grid;grid-template-columns:1fr 2fr;gap:20px;}
+.node-log{background:#212529;color:#0f0;padding:20px;height:500px;overflow-y:scroll;}
+.visualizer{background:#000;color:#fff;padding:20px;text-align:center;}
+input,button{padding:10px;width:100%;margin-bottom:10px;}
+pre{font-size:8px;line-height:8px;white-space:pre;}
+</style></head>
+<body>
+<h1>AISCII: CLOUD_PIPELINE_DASHBOARD</h1>
+<div class="cluster">
+    <div class="ingress">
+        <input id="u" placeholder="BLOB_SOURCE_URL">
+        <button id="b">TRIGGER_PIPELINE</button>
+        <div class="node-log" id="logs">PIPELINE_IDLE...</div>
+    </div>
+    <div class="visualizer">
+        <div id="status">AWAITING_EGRESS</div>
+        <pre id="v"></pre>
+    </div>
+</div>
+<audio id="a"></audio>
+<script>
+document.getElementById('b').onclick=async()=>{
+const r=await fetch('/api/convert',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:document.getElementById('u').value})});
+const reader=r.body.getReader();const decoder=new TextDecoder();let buf='';
+while(true){const {done,value}=await reader.read();if(done)break;buf+=decoder.decode(value);const lines=buf.split('
+');buf=lines.pop();
+for(const l of lines){if(!l)continue;const d=JSON.parse(l);
+document.getElementById('logs').innerHTML += `<div>[${new Date().toISOString()}] NODE: ${d.node} | STATUS: ${d.status}</div>`;
+if(d.seq){const aud=document.getElementById('a');aud.src=d.aud;aud.play();
+const loop=()=>{const i=Math.floor(aud.currentTime*10);if(i<d.seq.length)document.getElementById('v').innerText=d.seq[i];requestAnimationFrame(loop);};loop();}}}}
+</script>
+</body></html>

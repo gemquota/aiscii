@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head><title>GF: Cyberpunk Glitch</title>
+<style>body{background:#0a0a0a;color:#ff00ff;font-family:monospace;overflow:hidden;padding:20px;display:flex;flex-direction:column;align-items:center;}
+input,button{background:#111;color:#0ff;border:1px solid #0ff;padding:10px;text-transform:uppercase;margin:10px;}
+pre{font-size:10px;line-height:10px;text-shadow:2px 2px #ff00ff;animation:flicker 0.1s infinite alternate;}
+@keyframes flicker{0%{opacity:0.9;}100%{opacity:1;}}
+.scanline{position:fixed;top:0;left:0;width:100%;height:100%;background:repeating-linear-gradient(rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px, rgba(0,0,0,0.2) 3px);pointer-events:none;}
+</style></head>
+<body>
+<div class="scanline"></div>
+<h1>NEO_ASCII_DECAY</h1>
+<input id="u" placeholder="TARGET_URL"><button id="b">INITIALIZE_HACK</button>
+<div id="m">AWAITING_SIGNAL...</div>
+<pre id="v"></pre>
+<audio id="a"></audio>
+<script>
+document.getElementById('b').onclick=async()=>{
+const r=await fetch('/api/convert',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:document.getElementById('u').value})});
+const reader=r.body.getReader();const decoder=new TextDecoder();let buf='';
+while(true){const {done,value}=await reader.read();if(done)break;buf+=decoder.decode(value);const lines=buf.split('
+');buf=lines.pop();
+for(const l of lines){if(!l)continue;const d=JSON.parse(l);document.getElementById('m').innerText=d.m;
+if(d.seq){const aud=document.getElementById('a');aud.src=d.aud;aud.play();
+const loop=()=>{const i=Math.floor(aud.currentTime*10);if(i<d.seq.length)document.getElementById('v').innerText=d.seq[i];requestAnimationFrame(loop);};loop();}}}}
+</script>
+</body></html>

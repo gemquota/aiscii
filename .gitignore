@@ -1,0 +1,34 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints
+
+# Node
+node_modules/
+dist/
+.svelte-kit/
+
+# ULMVS Workspace
+render_workspace/
+static/
+refined/backend/render_workspace/
+refined/backend/static/
+refined/frontend/.svelte-kit/
+refined/frontend/node_modules/
+
+# Logs
+*.log
+refined/logs/
+
+# Temp Video Files
+temp_video.*
+source_video.mp4
+output_cinematic.mp4
+vid.*
+v.*
+raw.*
+raw_video.*
+
+# OS
+.DS_Store

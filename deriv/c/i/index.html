@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multi-Scale Pyramid ASCII</title>
+    <style>
+        :root { --bg: #0f0f0f; --text: #e0e0e0; --accent: #ff4757; --progress-bg: #333; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: var(--bg); color: var(--text); display: flex; flex-direction: column; align-items: center; min-height: 100vh; margin: 0; padding: 20px; box-sizing: border-box; }
+        .container { width: 100%; max-width: 800px; display: flex; flex-direction: column; gap: 15px; }
+        input, button { padding: 12px; border: 1px solid #333; border-radius: 6px; background: #1a1a1a; color: white; font-size: 1rem; }
+        button { background: var(--accent); cursor: pointer; border: none; font-weight: bold; transition: opacity 0.2s; }
+        button:hover { opacity: 0.8; }
+        .row { display: flex; gap: 10px; }
+        .row input { flex: 1; }
+        #progress-container { display: none; flex-direction: column; gap: 8px; background: #1a1a1a; padding: 15px; border-radius: 6px; border: 1px solid #333; }
+        .progress-bar-wrapper { width: 100%; height: 8px; background: var(--progress-bg); border-radius: 4px; overflow: hidden; }
+        #progress-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.3s ease; }
+        .status-text { font-size: 0.85rem; color: #aaa; }
+        .discrete-steps { font-size: 0.8rem; color: #777; margin-top: 5px; }
+        pre { background: #000; padding: 20px; border-radius: 8px; font-family: "Courier New", Courier, monospace; font-size: 10px; line-height: 10px; overflow: hidden; text-align: center; min-height: 300px; white-space: pre-wrap; word-wrap: break-word; }
+        .error-text { color: var(--accent); font-weight: bold; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2>Multi-Scale Pyramid ASCII</h2>
+    <input type="text" id="yt-url" placeholder="YouTube URL (Required)">
+    <div class="row">
+        <input type="text" id="start-time" placeholder="Start (Optional, e.g. 00:00:15)">
+        <input type="text" id="end-time" placeholder="End (Optional, e.g. 00:00:25)">
+    </div>
+    <button id="convert-btn">Convert & Play</button>
+    <div id="progress-container">
+        <div class="status-text" id="main-status">Initializing...</div>
+        <div class="progress-bar-wrapper"><div id="progress-fill"></div></div>
+        <div class="discrete-steps" id="step-log"></div>
+    </div>
+    <pre id="ascii-screen">Waiting for video...</pre>
+    <audio id="audio-player" controls style="display: none; width: 100%;"></audio>
+</div>
+<script>
+    let frames = [];
+    let fps = 10;
+    const screen = document.getElementById('ascii-screen');
+    const audio = document.getElementById('audio-player');
+    const mainStatus = document.getElementById('main-status');
+    const progressContainer = document.getElementById('progress-container');
+    const progressFill = document.getElementById('progress-fill');
+    const stepLog = document.getElementById('step-log');
+
+    document.getElementById('convert-btn').addEventListener('click', async () => {
+        progressContainer.style.display = 'flex';
+        progressFill.style.width = '0%';
+        stepLog.innerHTML = '';
+        screen.innerText = "";
+        audio.style.display = 'none';
+        mainStatus.classList.remove('error-text');
+        const url = document.getElementById('yt-url').value.trim();
+        const start = document.getElementById('start-time').value.trim();
+        const end = document.getElementById('end-time').value.trim();
+        if (!url) { mainStatus.innerText = "Please enter a YouTube URL!"; mainStatus.classList.add('error-text'); return; }
+        try {
+            const response = await fetch('/api/convert', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url, start, end }) });
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder('utf-8');
+            let buffer = '';
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split('\n');
+                buffer = lines.pop();
+                for (let line of lines) {
+                    if (!line.trim()) continue;
+                    const data = JSON.parse(line);
+                    mainStatus.innerText = data.status;
+                    progressFill.style.width = data.total_progress + '%';
+                    if (data.step === 'error') { mainStatus.classList.add('error-text'); return; }
+                    if (['download', 'audio', 'frames'].includes(data.step)) { stepLog.innerHTML += `<div>✓ ${data.status}</div>`; }
+                    if (data.step === 'done') {
+                        frames = data.ascii_frames;
+                        fps = data.fps;
+                        audio.src = data.audio_url;
+                        audio.style.display = 'block';
+                        progressContainer.style.display = 'none';
+                        audio.play();
+                        requestAnimationFrame(renderFrame);
+                    }
+                }
+            }
+        } catch (err) { mainStatus.innerText = "Network/Server Error: " + err.message; mainStatus.classList.add('error-text'); }
+    });
+    function renderFrame() {
+        if (!audio.paused && frames.length > 0) {
+            const idx = Math.floor(audio.currentTime * fps);
+            if (idx < frames.length) screen.innerText = frames[idx];
+        }
+        requestAnimationFrame(renderFrame);
+    }
+</script>
+</body>
+</html>

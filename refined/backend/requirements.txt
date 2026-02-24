@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+celery
+redis
+yt-dlp
+numpy
+opencv-python-headless
+Pillow
+websockets
+python-multipart
+python-dotenv

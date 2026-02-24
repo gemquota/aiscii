@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head><title>GE: Educational Explainer</title>
+<style>body{background:#f0f0f0;color:#333;font-family:sans-serif;display:flex;padding:20px;gap:20px;}
+.main{flex:2;} .side{flex:1;background:#fff;padding:20px;border-left:5px solid #4a90e2;}
+input,button{padding:10px;margin-bottom:10px;}
+pre{background:#000;color:#fff;padding:10px;font-size:10px;}
+.log{font-family:monospace;font-size:12px;margin-top:10px;}
+</style></head>
+<body>
+<div class="main">
+    <h1>GE: ASCII LITERACY</h1>
+    <input id="u" placeholder="YouTube URL"><button id="b">Analyze & Learn</button>
+    <div id="msg">Awaiting Input...</div>
+    <pre id="v"></pre>
+</div>
+<div class="side">
+    <h3>LIVE ANALYSIS DATA</h3>
+    <div id="data">Analysis results will appear here...</div>
+</div>
+<audio id="a"></audio>
+<script>
+document.getElementById('b').onclick=async()=>{
+const r=await fetch('/api/convert',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:document.getElementById('u').value})});
+const reader=r.body.getReader();const decoder=new TextDecoder();let buf='';
+while(true){const {done,value}=await reader.read();if(done)break;buf+=decoder.decode(value);const lines=buf.split('
+');buf=lines.pop();
+for(const l of lines){if(!l)continue;const d=JSON.parse(l);document.getElementById('msg').innerText=d.msg;
+if(d.seq){const aud=document.getElementById('a');aud.src=d.aud;aud.play();
+const loop=()=>{const i=Math.floor(aud.currentTime*8);if(i<d.seq.length){
+document.getElementById('v').innerText=d.seq[i];
+const m=d.meta[i];
+document.getElementById('data').innerHTML=m.map(x=>`<div>Block: Den:${x.d.toFixed(1)} -> '${x.c}'</div>`).join('');
+}requestAnimationFrame(loop);};loop();}}}}
+</script>
+</body></html>

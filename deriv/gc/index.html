@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head><title>GC: Structural Mass Vision</title>
+<style>body{background:#000;color:#0f0;font-family:monospace;display:flex;flex-direction:column;align-items:center;padding:40px;}
+.term{border:1px solid #0f0;padding:40px;box-shadow:0 0 20px #0f0;}
+input{background:#000;border:1px solid #0f0;color:#0f0;padding:10px;width:300px;}
+button{background:#0f0;color:#000;border:none;padding:10px 20px;font-weight:bold;cursor:pointer;}
+pre{font-size:10px;line-height:10px;margin-top:20px;}
+</style></head>
+<body>
+<div class="term">
+<h2>> STRUCTURAL_DECONSTRUCTION</h2>
+<input id="u" placeholder="TARGET_URL"><button id="go">EXECUTE</button>
+<div id="m">> SYSTEM_READY</div>
+<pre id="v"></pre>
+</div>
+<audio id="a"></audio>
+<script>
+const go=document.getElementById('go');const m=document.getElementById('m');const v=document.getElementById('v');const a=document.getElementById('a');
+let frames=[];
+go.onclick=async()=>{
+const r=await fetch('/api/convert',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:document.getElementById('u').value})});
+const reader=r.body.getReader();const decoder=new TextDecoder();let buf='';
+while(true){const {done,value}=await reader.read();if(done)break;buf+=decoder.decode(value);const lines=buf.split('
+');buf=lines.pop();
+for(const l of lines){if(!l)continue;const d=JSON.parse(l);m.innerText='> '+d.msg;
+if(d.seq){frames=d.seq;a.src=d.aud;a.play();loop();}}}}
+function loop(){const i=Math.floor(a.currentTime*12);if(i<frames.length)v.innerText=frames[i];requestAnimationFrame(loop);}
+</script>
+</body></html>
