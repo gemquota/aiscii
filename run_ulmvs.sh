@@ -5,7 +5,7 @@
 
 PROJECT_ROOT=$(pwd)
 VENV_PATH="$PROJECT_ROOT/venv/bin/python3"
-LOG_DIR="$PROJECT_ROOT/refined/logs"
+LOG_DIR="$PROJECT_ROOT/logs"
 
 echo "🚀 Starting ULMVS Stack..."
 
@@ -19,7 +19,7 @@ fi
 
 # 2. Start Celery Worker
 echo "⚙️ Starting Celery Worker..."
-cd "$PROJECT_ROOT/refined/backend"
+cd "$PROJECT_ROOT/backend"
 nohup $VENV_PATH -m celery -A worker.celery_app worker --loglevel=info > "$LOG_DIR/celery.log" 2>&1 &
 CELERY_PID=$!
 
@@ -30,7 +30,7 @@ FASTAPI_PID=$!
 
 # 4. Start SvelteKit Frontend
 echo "🎨 Starting SvelteKit Frontend..."
-cd "$PROJECT_ROOT/refined/frontend"
+cd "$PROJECT_ROOT/frontend"
 nohup npm run dev -- --host > "$LOG_DIR/vite.log" 2>&1 &
 VITE_PID=$!
 
@@ -39,7 +39,7 @@ echo "✅ ULMVS stack is now running in background."
 echo "🔗 Frontend: http://localhost:5173"
 echo "🔗 Backend:  http://localhost:8000"
 echo "------------------------------------------"
-echo "📝 Logs are located in: refined/logs/"
+echo "📝 Logs are located in: logs/"
 echo "💡 To stop all services, run: ./stop_ulmvs.sh"
 
 # Create the stop script dynamically
